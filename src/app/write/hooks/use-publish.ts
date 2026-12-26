@@ -3,7 +3,7 @@ import { readFileAsText } from '@/lib/file-utils'
 import { toast } from 'sonner'
 import { pushBlog } from '../services/push-blog'
 import { deleteBlog } from '../services/delete-blog'
-import { useWriteStore } from '../stores/write-store'
+import { useWriteStore, makeAutoSlug } from '../stores/write-store'
 import { useAuthStore } from '@/hooks/use-auth'
 import { invalidateBlogCache } from '@/lib/load-blog'
 
@@ -22,8 +22,32 @@ export function usePublish() {
 	const onPublish = useCallback(async () => {
 		try {
 			setLoading(true)
+			let effectiveForm = form
+			if (mode === 'create' && !form.slug.trim()) {
+				if (!form.title.trim()) {
+					toast.error('请先填写标题')
+					return
+				}
+				const slug = makeAutoSlug(form.title, form.date)
+				useWriteStore.getState().updateForm({ slug })
+				effectiveForm = { ...form, slug }
+			}
+			if (mode === 'create' && effectiveForm.slug) {
+				try {
+					const res = await fetch('/blogs/index.json', { cache: 'no-store' })
+					if (res.ok) {
+						const list = await res.json()
+						if (Array.isArray(list) && list.some((it: any) => it?.slug === effectiveForm.slug)) {
+							toast.error('该链接标识已被其他文章占用，请修改后再发布')
+							return
+						}
+					}
+				} catch {
+					// 索引读取失败时以提交结果为准
+				}
+			}
 			await pushBlog({
-				form,
+				form: effectiveForm,
 				cover,
 				images,
 				attachments,
@@ -31,7 +55,7 @@ export function usePublish() {
 				originalSlug
 			})
 
-			invalidateBlogCache(originalSlug || form.slug)
+			invalidateBlogCache(originalSlug || effectiveForm.slug)
 			if (mode === 'create') {
 				clearDraft()
 			}

@@ -15,6 +15,24 @@ export const formatDateTimeLocal = (date: Date = new Date()): string => {
 	return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
+/**
+ * 根据标题生成 URL 安全的 slug：日期 + 英文/数字；纯中文标题回退为时间。
+ * 例如 "Hello World" -> 2026-12-26-hello-world，"我的第一篇文章" -> 2026-12-26-1830
+ */
+export const makeAutoSlug = (title: string, dateTime?: string): string => {
+	const base = dateTime && dateTime.length >= 16 ? dateTime : formatDateTimeLocal()
+	const datePart = base.slice(0, 10)
+	const timePart = base.slice(11, 16).replace(':', '')
+	const enPart = title
+		.toLowerCase()
+		.replace(/[^a-z0-9\s-]/g, '')
+		.trim()
+		.replace(/[\s-]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 40)
+	return `${datePart}-${enPart || timePart || 'post'}`
+}
+
 type WriteStore = {
 	// Mode state
 	mode: 'create' | 'edit'
@@ -97,6 +115,13 @@ export const useWriteStore = create<WriteStore>((set, get) => ({
 	updateForm: updates =>
 		set(state => {
 			const nextForm = { ...state.form, ...updates }
+			if (state.mode === 'create' && typeof updates.title === 'string') {
+				const prevAutoSlug = makeAutoSlug(state.form.title, state.form.date)
+				if (!state.form.slug.trim() || state.form.slug === prevAutoSlug) {
+					const title = updates.title.trim()
+					nextForm.slug = title ? makeAutoSlug(title, nextForm.date) : ''
+				}
+			}
 			if (state.mode === 'create') {
 				scheduleDraftSave(nextForm)
 			}

@@ -20,6 +20,7 @@ export function MetaSection() {
 					disabled={mode === 'edit'}
 					onChange={e => updateForm({ slug: e.target.value })}
 				/>
+				<p className='text-secondary mt-1 text-[11px]'>根据标题自动生成，可手动修改；发布后不可更改</p>
 			</div>
 
 			<div>
